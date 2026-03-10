@@ -16,6 +16,8 @@ description: |
 
 **零幻觉原则**：所有硬件决策必须 100% 来源于 `references/` 目录下的 `*_Extracted_Data.md` 档案。禁止依赖预训练数据分配引脚、调用休眠 API 或设置电平。
 
+**编译验证原则**：代码生成后 **必须立即执行** 编译验证。代码和编译结果必须在 **同一响应中** 呈现，禁止"稍后验证"、"跳过验证"或分两步执行。若 Arduino CLI 不可用，必须明确询问用户是否安装或提供手动验证指导。
+
 ## 支持的开发板
 
 | 板型 | 档案文件 | 核心特性 |
@@ -71,7 +73,14 @@ description: |
 2. **必须先询问**："你需要的是 Sense 版本吗？普通版没有内置 [传感器名]"
 3. 确认后再读取对应档案并生成代码
 
-### Step 3: 代码生成
+### Step 3: 代码生成与编译验证（不可分割）
+
+> **⚠️ 关键约束**：此步骤必须在 **单次响应中完成**，禁止将"代码生成"和"编译验证"分两步执行。
+> 代码输出后 **必须立即** 执行编译验证并在同一响应中呈现结果。
+
+> **⚠️ nRF54L15 特别说明**：XIAO nRF54L15 的所有示例基于 PlatformIO + Zephyr/nRF Connect SDK，**不支持 Arduino 框架**。若板型为 nRF54L15，跳过 Arduino CLI 编译验证，改为提示用户使用 PlatformIO 或 nRF Connect SDK 进行开发。
+
+#### 3.1 生成代码
 
 输出格式：
 
@@ -93,13 +102,7 @@ description: |
 [接线提醒、外围电路、版本依赖]
 ```
 
-### Step 4: Arduino CLI 编译验证
-
-在代码生成后，执行编译验证以确保代码语法正确。
-
-> **⚠️ nRF54L15 特别说明**：XIAO nRF54L15 的所有示例基于 PlatformIO + Zephyr/nRF Connect SDK，**不支持 Arduino 框架**。若板型为 nRF54L15，跳过 Arduino CLI 编译验证，改为提示用户使用 PlatformIO 或 nRF Connect SDK 进行开发。
-
-#### 4.1 检测 Arduino CLI
+#### 3.2 检测 Arduino CLI
 
 ```bash
 # 检查是否已安装
@@ -115,7 +118,7 @@ arduino-cli version
 
 支持的 `board_type`：`esp32`, `nrf52`, `nrf54`, `rp2040`, `mg24`, `samd`, `ra4m1`, `all`
 
-#### 4.2 FQBN 映射
+#### 3.3 FQBN 映射
 
 根据板型从 `config/fqbn-mapping.json` 获取 FQBN：
 
@@ -130,10 +133,10 @@ arduino-cli version
 | XIAO RP2040 | `rp2040:rp2040:seeed_xiao_rp2040` |
 | XIAO RP2350 | `rp2040:rp2040:seeed_xiao_rp2350` |
 | XIAO MG24 | `SiliconLabs:efr32mg24:xiao_mg24` |
-| XIAO RA4M1 | `Seeeduino:renesas:xiao_ra4m1` |
-| XIAO SAMD21 | `Seeeduino:samd:seeed_XIAO` |
+| XIAO RA4M1 | `Seeeduino:renesas_uno:XIAO_RA4M1` |
+| XIAO SAMD21 | `Seeeduino:samd:seeed_XIAO_m0` |
 
-#### 4.3 编译命令模板
+#### 3.4 执行编译验证
 
 ```bash
 # 创建临时 sketch 目录
@@ -152,7 +155,7 @@ arduino-cli compile \
 rm -rf /tmp/xiao_sketch_$$
 ```
 
-#### 4.4 编译结果处理
+#### 3.5 编译结果处理（必须输出）
 
 **编译成功**：
 ```
@@ -172,7 +175,7 @@ rm -rf /tmp/xiao_sketch_$$
 | 引脚错误 | `invalid pin`, `not a valid pin` | 参考档案替换引脚 |
 | FQBN 未知 | `Unknown FQBN` | 提供板包安装命令 |
 
-#### 4.5 错误处理流程
+#### 3.6 错误处理流程
 
 ```
 编译失败 → 解析错误类型 → 自动修复（最多3次）
@@ -191,13 +194,25 @@ rm -rf /tmp/xiao_sketch_$$
 2. **声明硬件兼容性**：代码头部注明开发板型号、安全引脚、已规避陷阱
 3. **使用 `config/fqbn-mapping.json`**：获取准确的 FQBN 和板包信息
 
-### 编译验证流程
+### 编译验证规范（强制执行）
 
-1. 代码生成后，**主动执行** `arduino-cli compile` 验证
-2. 若 Arduino CLI 未安装，**询问用户**是否安装或跳过
-3. 解析编译输出：
-   - 成功：报告通过
-   - 失败：尝试自动修复（最多3次），之后让用户决定
+1. **原子性要求**：代码生成和编译验证必须在 **同一响应中** 完成，禁止分步
+2. **主动执行**：代码输出后，**立即执行** `arduino-cli compile` 验证，无需等待用户请求
+3. **环境检测**：若 Arduino CLI 未安装，**必须询问用户**是否安装或提供手动验证指导
+4. **结果呈现**：编译结果（成功/失败）必须在响应末尾明确显示
+5. **错误处理**：编译失败时，尝试自动修复（最多3次），之后让用户决定下一步
+
+### 任务完成检查清单
+
+在结束响应前，**必须**确认以下所有项：
+
+- [ ] 已读取 `references/*_Extracted_Data.md`
+- [ ] 已输出完整代码
+- [ ] 已检测 Arduino CLI 环境
+- [ ] 已执行 `arduino-cli compile` 验证
+- [ ] 已输出编译结果（成功/失败 + 详情）
+
+**禁止在未完成所有检查项的情况下结束响应。**
 
 ### 常见编译问题修复
 

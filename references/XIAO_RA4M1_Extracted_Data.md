@@ -103,6 +103,11 @@
 - `PIN_RGB_EN`（RGB LED 使能）
 - 用户 LED 电平逻辑：低电平点亮，高电平熄灭。
 
+## Onboard_Buttons
+- **无板载用户按钮**
+- `BOOT` 按钮 (P201) 仅用于进入 Bootloader 模式，不可作为用户按钮
+- 若需按钮交互（如 GPIO 唤醒），必须外接按钮到 IRQ 引脚 (IRQ0-IRQ15)
+
 ## Power_&_Battery
 - 供电与输出电流限制：文档未给出 5V/3.3V 输出电流上限数值。
 - 电池与功耗：

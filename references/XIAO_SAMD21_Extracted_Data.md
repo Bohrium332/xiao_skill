@@ -82,6 +82,11 @@
 - `Power_LED` -> `VBUS`（CHG-LED_Red）
 - 文档说明 Blink 使用 `pin 13 (L) LED`，且其电平逻辑为 active-low。
 
+## Onboard_Buttons
+- **无板载用户按钮**
+- `Reset` 仅为背面焊盘形式，非物理按钮，需用镊子或导线短接两次（double-tap）进入 Bootloader 模式
+- 若需按钮交互（如 GPIO 唤醒），必须外接按钮到任意 GPIO 引脚
+
 ## Power_&_Battery
 - 电源输入（规格表）：
 - Type-C 输入电压：5V
